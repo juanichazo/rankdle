@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap');
+
+:root {
+  --color-bg: #faf6ee;
+  --color-surface: #ffffff;
+  --color-ink: #22201b;
+  --color-muted: #6f6a5f;
+  --color-accent: #2f6f4f;
+  --color-accent-ink: #ffffff;
+  --color-correct: #dcefdf;
+  --color-correct-ink: #1f6b3a;
+  --color-incorrect: #f7e0d9;
+  --color-incorrect-ink: #b3492b;
+  --color-border: #e7e0d0;
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
