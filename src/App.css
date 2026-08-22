@@ -43,18 +43,24 @@ main {
   border: 1px solid var(--color-border);
   border-radius: 1rem;
   padding: 1.75rem;
-  box-shadow: 0 12px 30px -18px rgba(34, 32, 27, 0.35);
+  box-shadow: var(--shadow-card);
+  animation: board-in 400ms var(--ease-out) both;
 }
 
 .prompt {
   margin: 0 0 1.25rem;
   text-align: center;
   font-size: 1.05rem;
+  animation: rise-in 400ms var(--ease-out) both;
 }
+
+/* Progreso de la sesion */
 
 .session-progress {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   margin-bottom: 1rem;
   font-size: 0.8rem;
   font-weight: 600;
@@ -63,13 +69,56 @@ main {
   color: var(--color-muted);
 }
 
+.progress-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.progress-dots i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-border);
+  transition: background-color 0.35s ease, scale 0.35s var(--ease-spring);
+}
+
+.progress-dots i.is-done {
+  background: var(--color-accent);
+}
+
+.progress-dots i.is-current {
+  background: var(--color-muted);
+  scale: 1.35;
+}
+
+.progress-points {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.progress-points [data-counting='true'] {
+  color: var(--color-accent);
+}
+
+/* Lista ordenable */
+
 .country-list {
   list-style: none;
-  margin: 0 0 1.5rem;
+  margin: 0 0 0.7rem;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+}
+
+.country-list.is-dragging {
+  cursor: grabbing;
+}
+
+.country-row {
+  position: relative;
+  list-style: none;
 }
 
 .country-card {
@@ -80,19 +129,58 @@ main {
   border: 1px solid var(--color-border);
   border-radius: 0.65rem;
   background: var(--color-bg);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: card-in 360ms var(--ease-out) var(--reveal-delay, 0ms) both;
+  transition: background-color 0.25s ease, border-color 0.25s ease,
+    box-shadow 0.18s ease, scale 0.18s ease, rotate 0.18s ease;
+}
+
+.country-card:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.country-card:not(.is-locked):not(.is-dragging):hover {
+  background: var(--color-surface);
+  border-color: var(--color-accent-soft);
+}
+
+/* La tarjeta agarrada se levanta: sombra, escala y una pizca de inclinacion. */
+.country-card.is-dragging {
+  cursor: grabbing;
+  background: var(--color-surface);
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-lift);
+  scale: 1.025;
+  rotate: -0.75deg;
+}
+
+.country-card.is-dragging .position {
+  color: var(--color-accent);
+}
+
+.country-card.is-locked {
+  cursor: default;
 }
 
 .country-card.correct {
   background: var(--color-correct);
   border-color: var(--color-correct-ink);
   color: var(--color-correct-ink);
+  transition-delay: var(--reveal-delay, 0ms);
+  animation: reveal-pop 460ms var(--ease-spring) var(--reveal-delay, 0ms) both;
 }
 
 .country-card.incorrect {
   background: var(--color-incorrect);
   border-color: var(--color-incorrect-ink);
   color: var(--color-incorrect-ink);
+  transition-delay: var(--reveal-delay, 0ms);
+  animation: reveal-pop 460ms var(--ease-spring) var(--reveal-delay, 0ms) both;
 }
 
 .position {
@@ -101,6 +189,8 @@ main {
   width: 1.4rem;
   text-align: center;
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.2s ease;
 }
 
 .flag {
@@ -116,28 +206,41 @@ main {
 .value {
   font-size: 0.85rem;
   color: inherit;
-  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+  animation: value-in 320ms var(--ease-out) var(--reveal-delay, 0ms) both;
 }
 
-.reorder-controls {
+.grip {
   display: flex;
   flex-direction: column;
+  gap: 3px;
+  padding: 2px;
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
 }
 
-.reorder-controls button {
-  border: none;
-  background: none;
-  cursor: pointer;
+.grip i {
+  display: block;
+  width: 0.85rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-muted);
+}
+
+.country-card:hover .grip,
+.country-card:focus-visible .grip,
+.country-card.is-dragging .grip {
+  opacity: 0.8;
+}
+
+.drag-hint {
+  margin: 0 0 1.25rem;
+  text-align: center;
+  font-size: 0.78rem;
   color: var(--color-muted);
-  font-size: 0.7rem;
-  line-height: 1.3;
-  padding: 0;
 }
 
-.reorder-controls button:disabled {
-  opacity: 0.25;
-  cursor: default;
-}
+/* Acciones y feedback de la ronda */
 
 .actions {
   display: flex;
@@ -155,15 +258,99 @@ main {
   font-size: 1rem;
   padding: 0.75rem 1.75rem;
   cursor: pointer;
+  transition: filter 0.18s ease, transform 0.18s var(--ease-spring),
+    box-shadow 0.18s ease;
 }
 
 .primary:hover {
-  filter: brightness(1.05);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 18px -10px rgba(47, 111, 79, 0.7);
+}
+
+.primary:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.result-block {
+  --result-delay: 480ms;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  animation: rise-in 400ms var(--ease-out) var(--result-delay) both;
 }
 
 .result {
+  position: relative;
   margin: 0;
   font-weight: 500;
+}
+
+.result.perfect {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-accent);
+  animation: perfect-pop 540ms var(--ease-spring) var(--result-delay) both;
+}
+
+.result-points {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.result.perfect + .result-points {
+  font-size: 1rem;
+  color: var(--color-accent);
+}
+
+/* Chispas de la ronda perfecta: cada punto se rota y sale hacia afuera. */
+.perfect-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.perfect-burst i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  rotate: calc(var(--i) * 36deg);
+}
+
+.perfect-burst i::after {
+  content: '';
+  position: absolute;
+  left: -0.19rem;
+  top: -0.19rem;
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  animation: burst-out 820ms var(--ease-out) calc(var(--result-delay, 480ms) + var(--i) * 22ms)
+    both;
+}
+
+.perfect-burst i:nth-child(even)::after {
+  background: var(--color-gold);
+}
+
+.perfect-burst i:nth-child(3n)::after {
+  background: var(--color-correct-ink);
 }
 
 .advance-bar {
@@ -186,15 +373,6 @@ main {
   animation-fill-mode: forwards;
 }
 
-@keyframes shrink-width {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
-}
-
 .advance-label {
   margin: 0;
   font-size: 0.85rem;
@@ -210,6 +388,7 @@ main {
 }
 
 .landing-rules {
+  counter-reset: landing-rule;
   margin: 0 0 1.5rem;
   padding: 0;
   list-style: none;
@@ -219,36 +398,114 @@ main {
 }
 
 .landing-rules li {
-  padding: 0.65rem 0.85rem;
+  position: relative;
+  padding: 0.65rem 0.85rem 0.65rem 2.6rem;
   border: 1px solid var(--color-border);
   border-radius: 0.65rem;
   background: var(--color-bg);
   font-size: 0.9rem;
+  animation: rise-in 360ms var(--ease-out) calc(var(--i, 0) * 60ms) both;
+}
+
+.landing-rules li:nth-child(2) {
+  --i: 1;
+}
+
+.landing-rules li:nth-child(3) {
+  --i: 2;
+}
+
+.landing-rules li:nth-child(4) {
+  --i: 3;
+}
+
+.landing-rules li::before {
+  counter-increment: landing-rule;
+  content: counter(landing-rule);
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.landing-hint {
+  margin: 0.25rem 0 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--color-muted);
 }
 
 /* Resumen final */
 
-.summary-title {
-  margin: 0 0 0.5rem;
+.summary-eyebrow {
+  margin: 0 0 0.4rem;
   text-align: center;
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  color: var(--color-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-muted);
 }
 
 .summary-total {
-  margin: 0 0 1.5rem;
+  margin: 0;
   text-align: center;
   font-family: var(--font-display);
-  font-size: 2.75rem;
+  font-size: 4.25rem;
   font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
-.summary-total span {
+.summary-outof {
+  display: inline-block;
+  margin-left: 0.4rem;
   font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 500;
   color: var(--color-muted);
+  vertical-align: middle;
+}
+
+.summary-meter {
+  width: 100%;
+  max-width: 15rem;
+  height: 0.35rem;
+  margin: 1rem auto 1.1rem;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+
+.summary-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-accent);
+  transform-origin: left;
+  animation: grow-width 1100ms var(--ease-out) 120ms both;
+}
+
+.summary-rank {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  animation: perfect-pop 520ms var(--ease-spring) 260ms both;
+}
+
+.summary-note {
+  margin: 0.3rem 0 1.5rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  animation: rise-in 360ms var(--ease-out) 360ms both;
 }
 
 .summary-list {
@@ -263,17 +520,21 @@ main {
 .summary-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   padding: 0.65rem 0.85rem;
   border: 1px solid var(--color-border);
   border-radius: 0.65rem;
   background: var(--color-bg);
+  animation: rise-in 380ms var(--ease-out) calc(420ms + var(--reveal-delay, 0ms)) both;
 }
 
 .summary-round {
   font-family: var(--font-display);
   font-weight: 600;
   color: var(--color-muted);
+  width: 1.4rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-metric {
@@ -281,9 +542,28 @@ main {
   font-weight: 500;
 }
 
+.summary-hits {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.summary-hits i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.summary-hits i.is-hit {
+  background: var(--color-accent);
+}
+
 .summary-points {
   font-weight: 600;
   color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+  min-width: 2rem;
+  text-align: right;
 }
 
 .footer {
@@ -291,4 +571,175 @@ main {
   color: var(--color-muted);
   font-size: 0.85rem;
   text-align: center;
+}
+
+/* Animaciones */
+
+@keyframes board-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes reveal-pop {
+  0% {
+    scale: 1;
+  }
+  45% {
+    scale: 1.035;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes value-in {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 0.9;
+    transform: none;
+  }
+}
+
+@keyframes perfect-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes burst-out {
+  0% {
+    transform: translateY(0) scale(0.4);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-3.4rem) scale(0.85);
+    opacity: 0;
+  }
+}
+
+@keyframes shrink-width {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes grow-width {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Pantallas angostas (~375px) */
+
+@media (max-width: 26rem) {
+  .app {
+    padding: 1.75rem 0.75rem 2.5rem;
+  }
+
+  .title {
+    font-size: 2.5rem;
+  }
+
+  .header {
+    margin-bottom: 1.5rem;
+  }
+
+  .game-board {
+    padding: 1.15rem;
+  }
+
+  .session-progress {
+    font-size: 0.7rem;
+    gap: 0.5rem;
+  }
+
+  .prompt,
+  .landing-blurb {
+    font-size: 0.98rem;
+  }
+
+  .country-card {
+    gap: 0.55rem;
+    padding: 0.6rem 0.65rem;
+  }
+
+  .name {
+    font-size: 0.95rem;
+  }
+
+  .value {
+    font-size: 0.78rem;
+  }
+
+  .summary-total {
+    font-size: 3.5rem;
+  }
+
+  .summary-row {
+    gap: 0.45rem;
+    padding: 0.6rem 0.65rem;
+    font-size: 0.9rem;
+  }
+
+  .summary-hits {
+    display: none;
+  }
+}
+
+/* Sin movimiento: la barra de avance queda quieta en vez de vaciarse de golpe. */
+@media (prefers-reduced-motion: reduce) {
+  .advance-bar span {
+    animation: none !important;
+    transform: scaleX(1);
+  }
+
+  .country-row,
+  .country-card {
+    transition: none !important;
+  }
 }
